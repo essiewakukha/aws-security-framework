@@ -3,12 +3,9 @@ variable "project_name" {
 }
 
 variable "domain_name" {
-  type = string
-}
-
-variable "route53_zone_id" {
-  type    = string
-  default = null
+  description = "Common Name (CN) on the self-signed certificate. Doesn't need to be a domain you own or resolve to anything real."
+  type        = string
+  default     = "app.self-healing-sec.local"
 }
 
 variable "alb_arn" {

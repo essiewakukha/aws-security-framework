@@ -108,46 +108,52 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "app_data" {
   }
 }
 
-# --- B. ACM: public certificate, DNS validated ---
+# --- B. ACM: self-signed certificate, imported (no owned domain required) ---
+# Terraform generates a key pair + self-signed X.509 cert and imports it into
+# ACM. This gives a real, working HTTPS listener on the ALB's default AWS
+# DNS name. Browsers will show an untrusted-certificate warning (there's no
+# CA behind it) but the connection is genuinely TLS-encrypted, which is what
+# the lab is actually testing. Swap this for a DNS-validated public
+# certificate (see README) once you have a domain.
+resource "tls_private_key" "app" {
+  algorithm = "RSA"
+  rsa_bits  = 2048
+}
+
+resource "tls_self_signed_cert" "app" {
+  private_key_pem = tls_private_key.app.private_key_pem
+
+  subject {
+    common_name  = var.domain_name
+    organization = var.project_name
+  }
+
+  validity_period_hours = 8760 # 1 year
+  early_renewal_hours   = 720
+
+  allowed_uses = [
+    "key_encipherment",
+    "digital_signature",
+    "server_auth",
+  ]
+}
+
 resource "aws_acm_certificate" "app" {
-  domain_name       = var.domain_name
-  validation_method = "DNS"
+  private_key      = tls_private_key.app.private_key_pem
+  certificate_body = tls_self_signed_cert.app.cert_pem
 
   lifecycle {
     create_before_destroy = true
   }
 }
 
-resource "aws_route53_record" "cert_validation" {
-  for_each = var.route53_zone_id == null ? {} : {
-    for dvo in aws_acm_certificate.app.domain_validation_options : dvo.domain_name => {
-      name   = dvo.resource_record_name
-      record = dvo.resource_record_value
-      type   = dvo.resource_record_type
-    }
-  }
-
-  zone_id = var.route53_zone_id
-  name    = each.value.name
-  type    = each.value.type
-  records = [each.value.record]
-  ttl     = 60
-}
-
-resource "aws_acm_certificate_validation" "app" {
-  count                   = var.route53_zone_id == null ? 0 : 1
-  certificate_arn         = aws_acm_certificate.app.arn
-  validation_record_fqdns = [for r in aws_route53_record.cert_validation : r.fqdn]
-}
-
 # HTTPS listener on the ALB provisioned by the waf module.
 resource "aws_lb_listener" "https" {
-  count             = var.route53_zone_id == null ? 0 : 1
   load_balancer_arn = var.alb_arn
   port              = 443
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn   = aws_acm_certificate_validation.app[0].certificate_arn
+  certificate_arn   = aws_acm_certificate.app.arn
 
   default_action {
     type             = "forward"

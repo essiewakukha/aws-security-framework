@@ -26,7 +26,3 @@ output "encrypted_app_data_bucket" {
 output "acm_certificate_arn" {
   value = module.kms_acm.acm_certificate_arn
 }
-
-output "acm_certificate_validation_status" {
-  value = module.kms_acm.acm_certificate_validation_status
-}

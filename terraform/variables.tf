@@ -16,14 +16,9 @@ variable "notification_email" {
 }
 
 variable "domain_name" {
-  description = "Domain to request an ACM certificate for, e.g. app.example.com"
+  description = "Common Name (CN) for the self-signed ACM certificate. Doesn't need to be a domain you own — it's just a label. Swap this module for a DNS-validated public cert once you have a real domain."
   type        = string
-}
-
-variable "route53_zone_id" {
-  description = "Hosted zone ID for DNS validation of the ACM cert. Leave null to skip auto-validation and validate manually."
-  type        = string
-  default     = null
+  default     = "app.self-healing-sec.local"
 }
 
 variable "key_pair_name" {

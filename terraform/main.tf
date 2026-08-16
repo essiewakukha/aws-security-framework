@@ -5,6 +5,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.0"
+    }
   }
 
   # Uncomment and configure for team/shared state.
@@ -64,10 +68,9 @@ module "waf" {
 }
 
 module "kms_acm" {
-  source            = "./modules/kms-acm"
-  project_name      = var.project_name
-  domain_name       = var.domain_name
-  route53_zone_id   = var.route53_zone_id
-  alb_arn           = module.waf.alb_arn
-  target_group_arn  = module.waf.target_group_arn
+  source           = "./modules/kms-acm"
+  project_name     = var.project_name
+  domain_name      = var.domain_name
+  alb_arn          = module.waf.alb_arn
+  target_group_arn = module.waf.target_group_arn
 }
