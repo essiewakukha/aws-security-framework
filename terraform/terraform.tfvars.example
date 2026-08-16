@@ -1,0 +1,7 @@
+aws_region          = "us-east-1"
+project_name        = "self-healing-sec"
+notification_email  = "you@example.com"
+domain_name         = "app.yourdomain.com"
+route53_zone_id     = null   # set to your hosted zone ID to auto-validate the ACM cert, or leave null
+key_pair_name       = null   # set to an existing EC2 key pair name if you want SSH access
+waf_rate_limit      = 100
