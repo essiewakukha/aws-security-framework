@@ -137,7 +137,7 @@ within a couple of minutes, then the SSM automation
 (`AWS-EnableS3BucketEncryption`) fired automatically and the bucket
 flipped to Compliant — no manual action taken. Watch this transition in
 the Config console (Rules → your rule → Compliance).
-**Screenshot:** `screenshots/config-auto-remediation.png`
+**Screenshot:** `docs/config-rules.png`
 
 ### Part 2 — Security Hub aggregation
 
@@ -157,7 +157,7 @@ A bonus finding also showed up organically during testing:
 deploying CLI session using **root account credentials** — a genuine,
 unprompted detection, not a synthetic sample. Check Security Hub →
 Findings for the aggregated view. **Screenshot:**
-`screenshots/security-hub-findings.png`
+`!docs/security-hub.png`
 
 ### Part 3 — WAF
 
@@ -187,7 +187,7 @@ burst yet — it evaluates on a ~30-second rolling window, not
 per-request), the second batch returned all `403`s once the threshold
 was crossed. Check WAF → Web ACL → Sampled requests, and the CloudWatch
 metrics (`commonRuleSet`, `sqliRuleSet`, `rateLimitPerIP`).
-**Screenshot:** `screenshots/waf-blocked-requests.png`
+
 
 ### Part 4 — KMS + ACM
 
@@ -199,4 +199,76 @@ aws s3api head-object \
   --key test.txt
 ```
 
-Confirmed:
+Confirmed:"ServerSideEncryption": "aws:kms",
+"SSEKMSKeyId": "arn:aws:kms:us-east-1:...:key/298aa3f2-...",
+"BucketKeyEnabled": true
+
+Then confirmed HTTPS with a real TLS 1.3 handshake:
+
+```bash
+curl -kv "https://$ALB_DNS/" 2>&1 | grep -E "SSL connection|subject:|issuer:"
+```
+SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / X25519 / RSASSA-PSS
+subject: O=self-healing-sec; CN=app.self-healing-sec.local
+issuer: O=self-healing-sec; CN=app.self-healing-sec.local
+`-k` skips certificate trust verification, which is expected here — the
+cert is self-signed, not issued by a public CA, so there's no chain to
+trust. Matching subject/issuer confirms the self-signed cert is doing
+exactly what it's designed to: real encryption, no third-party CA.
+**Screenshots:** 
+`docs/https-output.png`
+
+### Cleanup
+
+```bash
+cd terraform
+terraform destroy
+```
+
+Security Hub, GuardDuty, and Config recorders can take a few minutes to
+fully tear down. WAF, ALB, and the EC2 instance bill hourly — destroy
+promptly after.
+
+## Lessons learned 
+
+- **`AWSManagedRulesCommonRuleSet` ≠ SQL injection protection.** They're
+  separate managed rule groups in AWS WAF. If your use case needs SQLi
+  coverage, you have to add `AWSManagedRulesSQLiRuleSet` explicitly — the
+  lab spec bundling "SQLi / XSS" together as one rule group was
+  misleading.
+- **WAF rate-based rules aren't real-time.** They evaluate on a rolling
+  window with periodic refresh (~30s), so a fast burst of requests can
+  finish before the block kicks in. Don't assume "it didn't block me"
+  means the rule is broken — try again or add small delays between
+  requests.
+- **GuardDuty will catch you using root credentials.** It did, during
+  this deployment, without being asked to. It's a good real-world
+  argument for never running infrastructure work from the root account —
+  use a scoped IAM user or role instead.
+- **`.gitignore` negation order matters.** A `!pattern` exception only
+  works if it comes *after* the broader pattern it's excepting. Getting
+  this backwards let an unwanted file slip through — caught with
+  `git check-ignore -v <file>`, which is the fastest way to verify
+  ignore rules are actually doing what you think.
+- **Windows/Git Bash has its own footguns.** An unquoted `&` in a shell
+  argument gets treated as "run in background" and silently truncates the
+  command. An unquoted `!` triggers bash history expansion even inside
+  double quotes. Both bit this deployment — `set +H` and consistent
+  quoting fixed them.
+
+
+
+## Known simplifications 
+
+- Uses the account's **default VPC** — fine for a lab, not for
+  production.
+- KMS key policy grants the account root full access — tighten for
+  least-privilege in a real deployment.
+- WAF logging to Kinesis Firehose is stubbed out (commented) to keep cost
+  and setup down.
+- ACM uses a self-signed certificate rather than a CA-issued one, since
+  no domain is required — browsers will flag it as untrusted even though
+  the connection is genuinely encrypted.
+- Deployment was run using root AWS credentials during initial testing —
+  a scoped IAM user/role is the correct practice and is called out above
+  as a lesson learned, not swept under the rug.
