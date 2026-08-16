@@ -43,7 +43,7 @@ S3 and the ALB are encrypted, and Security Hub shows a unified security
 posture across all of it.
 
 ## Architecture
-_![Architecture diagram](pipeline-overview.drawio.png)
+_![Architecture diagram](docs\pipeline-overview.drawio.png)
 
 ## Project structure
 ```
@@ -137,7 +137,7 @@ within a couple of minutes, then the SSM automation
 (`AWS-EnableS3BucketEncryption`) fired automatically and the bucket
 flipped to Compliant — no manual action taken. Watch this transition in
 the Config console (Rules → your rule → Compliance).
-**Screenshot:** `docs/config-rules.png`
+**Screenshot:** `docs\config-rules.png`
 
 ### Part 2 — Security Hub aggregation
 
@@ -157,7 +157,7 @@ A bonus finding also showed up organically during testing:
 deploying CLI session using **root account credentials** — a genuine,
 unprompted detection, not a synthetic sample. Check Security Hub →
 Findings for the aggregated view. **Screenshot:**
-`!docs/security-hub.png`
+`docs\security-hub.png`
 
 ### Part 3 — WAF
 
@@ -216,7 +216,7 @@ cert is self-signed, not issued by a public CA, so there's no chain to
 trust. Matching subject/issuer confirms the self-signed cert is doing
 exactly what it's designed to: real encryption, no third-party CA.
 **Screenshots:** 
-`docs/https-output.png`
+`docs\https-output.png`
 
 ### Cleanup
 
