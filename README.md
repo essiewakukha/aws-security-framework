@@ -43,7 +43,7 @@ S3 and the ALB are encrypted, and Security Hub shows a unified security
 posture across all of it.
 
 ## Architecture
-_![Architecture diagram](docs\pipeline-overview.drawio.png)
+_![Architecture diagram](pipeline-overview.drawio.png)
 
 ## Project structure
 ```
